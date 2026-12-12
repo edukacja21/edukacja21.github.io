@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LINIA POMIAROWA 1</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  font-size: 22px;
+  line-height: 1.35;
+  max-width: 720px;
+  margin: auto;
+  padding: 14px;
+  background: #f4f4f4;
+  color: #111;
+}
+h1 { font-size: 1.25em; margin: 6px 0 10px; }
+h2 { font-size: 1.1em; margin: 0 0 6px; }
+.card {
+  background: #fff;
+  padding: 12px 14px;
+  margin: 12px 0;
+  border-radius: 8px;
+  border-left: 8px solid #888;
+}
+.ref    { border-left-color: #1d5fa8; }
+.boiler { border-left-color: #b5471b; }
+.garage { border-left-color: #3b6e4f; }
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 0;
+}
+.row + .row { border-top: 1px solid #e2e2e2; }
+.name { color: #444; font-size: 0.85em; }
+.val { font-weight: bold; white-space: nowrap; }
+.unit { font-weight: normal; font-size: 0.8em; color: #444; }
+.bar {
+  height: 16px;
+  background: #ddd;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-top: 6px;
+}
+.fill { height: 100%; width: 0; background: #1d5fa8; }
+button {
+  font-family: inherit;
+  border: 1px solid #777;
+  border-radius: 8px;
+  cursor: pointer;
+  background: #eee;
+  color: #111;
+}
+button:focus-visible { outline: 3px solid #1d5fa8; outline-offset: 2px; }
+#downloadButton { width: 100%; font-size: 1em; padding: 16px; }
+#clearButton { font-size: 0.8em; padding: 8px 12px; }
+#timeButton { font-size: 0.8em; padding: 8px 12px; margin-top: 8px; }
+.warning { color: #a00; font-size: 0.75em; margin-top: 6px; }
+</style>
+</head>
+
+<body>
+
+<h1>📡 LINIA POMIAROWA 1</h1>
+
+<div class="card">
+  <div class="name">Ostatni pomiar</div>
+  <div class="val" id="timestamp">--</div>
+  <button id="timeButton" onclick="setTime()">
+    🕒 Ustaw czas z telefonu
+  </button>
+</div>
+
+<div class="card ref">
+  <h2>Referencja</h2>
+  <div class="row">
+    <span class="name">DHT_REF</span>
+    <span class="val"><span id="tref">--</span> <span class="unit">°C</span> &nbsp; <span id="href">--</span> <span class="unit">%</span></span>
+  </div>
+</div>
+
+<div class="card boiler">
+  <h2>Kotłownia</h2>
+  <div class="row">
+    <span class="name">DHT1</span>
+    <span class="val"><span id="t1">--</span> <span class="unit">°C</span> &nbsp; <span id="h1">--</span> <span class="unit">%</span></span>
+  </div>
+  <div class="row">
+    <span class="name">DS18B20</span>
+    <span class="val"><span id="t3m">--</span> <span class="unit">°C</span></span>
+  </div>
+</div>
+
+<div class="card garage">
+  <h2>Garaż</h2>
+  <div class="row">
+    <span class="name">DHT2</span>
+    <span class="val"><span id="t2">--</span> <span class="unit">°C</span> &nbsp; <span id="h2">--</span> <span class="unit">%</span></span>
+  </div>
+  <div class="row">
+    <span class="name">DS18B20</span>
+    <span class="val"><span id="t2m">--</span> <span class="unit">°C</span></span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Pamięć Flash</h2>
+  <div id="fs">--</div>
+  <div class="bar"><div class="fill" id="fsbar"></div></div>
+</div>
+
+<div class="card">
+  <button id="downloadButton" onclick="window.location='/download'">
+    ⬇ Pobierz log.csv
+  </button>
+</div>
+
+<div class="card">
+  <button id="clearButton" onclick="clearLog()">
+    🗑 Wyczyść log
+  </button>
+  <div class="warning">
+    Usunięcie logu jest nieodwracalne.
+  </div>
+</div>
+
+<script>
+function showValue(v) {
+  if (v === null || v === undefined || v === "") return "--";
+  return v;
+}
+
+function setText(id, v) {
+  document.getElementById(id).textContent = showValue(v);
+}
+
+function updateData() {
+  fetch('/data')
+    .then(response => response.json())
+    .then(data => {
+      setText('timestamp', data.timestamp);
+
+      setText('tref', data.tref);
+      setText('href', data.href);
+
+      setText('t1', data.t1);
+      setText('h1', data.h1);
+      setText('t3m', data.t3m);
+
+      setText('t2', data.t2);
+      setText('h2', data.h2);
+      setText('t2m', data.t2m);
+
+      if (data.fsTotal > 0) {
+        const pct = 100 * data.fsUsed / data.fsTotal;
+        document.getElementById('fs').textContent =
+          Math.round(data.fsUsed / 1024) + " / " +
+          Math.round(data.fsTotal / 1024) + " KB (" +
+          pct.toFixed(1) + "%)";
+        document.getElementById('fsbar').style.width = Math.min(pct, 100) + "%";
+      } else {
+        document.getElementById('fs').textContent = "--";
+        document.getElementById('fsbar').style.width = "0";
+      }
+    })
+    .catch(() => {});
+}
+
+function setTime() {
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const phone = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) +
+                " " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+
+  const confirmed = confirm(
+    "Ustawić zegar Linii Pomiarowej na czas telefonu?\n\n" + phone
+  );
+
+  if (!confirmed) return;
+
+  const q = "y=" + d.getFullYear() +
+            "&mo=" + (d.getMonth() + 1) +
+            "&d=" + d.getDate() +
+            "&h=" + d.getHours() +
+            "&mi=" + d.getMinutes() +
+            "&s=" + d.getSeconds();
+
+  fetch('/settime?' + q)
+    .then(response => response.text())
+    .then(message => {
+      alert(message);
+      updateData();
+    })
+    .catch(() => {
+      alert("Nie udało się ustawić czasu.");
+    });
+}
+
+function clearLog() {
+  const confirmed = confirm(
+    "Czy na pewno usunąć cały zapis pomiarów?\n\n" +
+    "Tej operacji nie można cofnąć."
+  );
+
+  if (!confirmed) return;
+
+  fetch('/clear', { method: 'GET' })
+    .then(response => response.text())
+    .then(message => {
+      alert(message);
+      updateData();
+    })
+    .catch(() => {
+      alert("Nie udało się wykonać operacji.");
+    });
+}
+
+updateData();
+setInterval(updateData, 10000);
+</script>
+
+</body>
+</html>
